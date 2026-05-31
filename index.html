@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rechner & Vergleiche</title>
+<style>
+  :root { --bg:#0f1116; --panel:#181b22; --line:#272b34; --txt:#e6e8ee; --mut:#9aa3b2;
+          --acc:#f3c969; --auto:#7ddc8e; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         background:radial-gradient(1200px 600px at 50% -10%, #15202b 0%, var(--bg) 60%); color:var(--txt); }
+  .wrap { max-width:980px; margin:0 auto; padding:64px 24px 48px; }
+  header { margin-bottom:36px; }
+  h1 { font-size:30px; margin:0 0 8px; letter-spacing:-.01em; }
+  header p { margin:0; color:var(--mut); font-size:15px; max-width:60ch; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:18px; }
+  .card { display:flex; flex-direction:column; gap:10px; background:var(--panel);
+          border:1px solid var(--line); border-left:3px solid var(--acc); border-radius:14px;
+          padding:22px; text-decoration:none; color:inherit; transition:transform .12s, border-color .12s, box-shadow .12s; }
+  a.card:hover { transform:translateY(-3px); border-color:#3a4150;
+                 box-shadow:0 14px 34px rgba(0,0,0,.45); }
+  .card.auto { border-left-color:var(--auto); }
+  .card .emoji { font-size:26px; }
+  .card h2 { font-size:18px; margin:0; }
+  .card p { margin:0; color:var(--mut); font-size:13.5px; }
+  .card .go { margin-top:auto; padding-top:8px; font-size:13px; color:var(--acc); font-weight:600; }
+  .card.auto .go { color:var(--auto); }
+  .card.soon { border-left-color:var(--line); opacity:.6; cursor:default; }
+  .card.soon .tag { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut);
+                    border:1px solid var(--line); border-radius:999px; padding:2px 9px; align-self:flex-start; }
+  footer { margin-top:48px; color:var(--mut); font-size:12.5px; }
+  footer a { color:var(--mut); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rechner &amp; Vergleiche</h1>
+    <p>Eine kleine Sammlung interaktiver Rechner. Schiebe an den Reglern und sieh sofort,
+       wie sich Kosten und Break-even-Punkte verschieben.</p>
+  </header>
+
+  <div class="grid">
+    <!-- Aktive Rechner -->
+    <a class="card auto" href="rechner/auto-vergleich.html">
+      <div class="emoji">🚗</div>
+      <h2>Auto: Kauf vs. Leasing vs. Mietwagen</h2>
+      <p>Kumulierte Gesamtkosten über die Haltedauer inkl. Geschäftsleasing, ETF-Opportunitätskosten und Break-even.</p>
+      <div class="go">Öffnen →</div>
+    </a>
+
+    <!-- Platzhalter: so fügst du neue Rechner hinzu (siehe README) -->
+    <div class="card soon">
+      <span class="tag">geplant</span>
+      <div class="emoji">📊</div>
+      <h2>Weiterer Rechner</h2>
+      <p>Hier kommt der nächste Vergleich hin – einfach eine neue Karte ergänzen.</p>
+    </div>
+  </div>
+
+  <footer>
+    Gehostet mit GitHub Pages · <a href="https://github.com/">Quellcode</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto: Kauf vs. Leasing vs. Mietwagen – Break-even</title>
+<!-- Chart.js + Annotation-Plugin von öffentlichem CDN (jsDelivr) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+  :root { --bg:#0f1116; --panel:#181b22; --line:#272b34; --txt:#e6e8ee; --mut:#9aa3b2;
+          --kauf:#ef6f6c; --leasing:#5aa9e6; --miet:#7ddc8e; --gesch:#b888ff; --acc:#f3c969; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         background:var(--bg); color:var(--txt); }
+  header { padding:20px 24px 8px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  header p { margin:0; color:var(--mut); font-size:13px; }
+  .wrap { display:flex; flex-direction:column; gap:20px; padding:16px 24px 32px; }
+  .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; align-items:start; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--mut); margin:0 0 12px; }
+  .field { margin-bottom:10px; }
+  .field label { display:flex; justify-content:space-between; font-size:13px; color:var(--mut); margin-bottom:3px; }
+  .field label b { color:var(--txt); font-variant-numeric:tabular-nums; }
+  .field input[type=number] { width:100%; background:#11141a; border:1px solid var(--line); color:var(--txt);
+        border-radius:7px; padding:6px 8px; font:inherit; }
+  .field input[type=range] { width:100%; accent-color:var(--miet); }
+  .hero { background:linear-gradient(135deg,#15202b,#102017); border:1px solid #2a4a3a; }
+  .hero label { font-size:14px; }
+  .grp { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .chartbox { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin-bottom:14px; }
+  .card { border-radius:10px; padding:10px 12px; border:1px solid var(--line); background:#11141a; }
+  .card .t { font-size:12px; color:var(--mut); }
+  .card .v { font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .card .sub { font-size:11.5px; color:var(--mut); margin-top:4px; font-variant-numeric:tabular-nums; }
+  .card { position:relative; }
+  .card.kauf{ border-left:3px solid var(--kauf);} .card.leasing{ border-left:3px solid var(--leasing);} .card.miet{ border-left:3px solid var(--miet);} .card.gesch{ border-left:3px solid var(--gesch);}
+  .card .t { display:flex; align-items:center; gap:6px; }
+  .info { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px;
+          border-radius:50%; border:1px solid var(--mut); color:var(--mut); font-size:10px; font-style:italic;
+          font-family:Georgia,serif; cursor:help; flex:none; }
+  .card:hover .info { border-color:var(--acc); color:var(--acc); }
+  .fi { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; flex:none;
+        border-radius:50%; border:1px solid var(--mut); color:var(--mut); font:italic 9px Georgia,serif;
+        cursor:help; position:relative; }
+  .fi:hover { border-color:var(--acc); color:var(--acc); }
+  .fi:hover::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 7px); right:0;
+        width:230px; background:#0c0e13; border:1px solid var(--line); border-radius:8px; padding:9px 11px;
+        font:400 11.5px/1.45 system-ui; color:var(--txt); text-align:left; white-space:normal; z-index:50;
+        box-shadow:0 12px 28px rgba(0,0,0,.55); }
+  .pop { position:absolute; top:calc(100% + 8px); left:0; right:0; z-index:20;
+         background:#0c0e13; border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+         box-shadow:0 12px 30px rgba(0,0,0,.55); opacity:0; visibility:hidden; transform:translateY(-4px);
+         transition:opacity .12s, transform .12s; pointer-events:none; }
+  .card:hover .pop { opacity:1; visibility:visible; transform:translateY(0); }
+  .pop .ph { font-size:11px; color:var(--mut); margin-bottom:6px; text-transform:uppercase; letter-spacing:.04em; }
+  .prow { display:flex; justify-content:space-between; gap:14px; font-size:12.5px; padding:3px 0; }
+  .prow span { color:var(--mut); }
+  .prow b { font-variant-numeric:tabular-nums; color:var(--txt); }
+  .prow.neg b { color:var(--miet); }
+  .prow.tot { border-top:1px solid var(--line); margin-top:5px; padding-top:6px; }
+  .prow.tot span, .prow.tot b { color:var(--txt); font-weight:700; }
+  #popLeasing, #popGesch { min-width:300px; max-height:62vh; overflow:auto; }
+  #popGesch { left:auto; right:0; }
+  .prow.sub { border-top:1px dashed var(--line); margin-top:3px; padding-top:5px; }
+  .prow.sub span, .prow.sub b { color:var(--txt); font-weight:600; }
+  .cgrp { border-top:1px dashed var(--line); margin-top:7px; padding-top:6px; }
+  .cgrp:first-of-type { border-top:none; margin-top:2px; padding-top:0; }
+  .chead { display:flex; justify-content:space-between; gap:14px; font-size:12px; margin-bottom:2px; }
+  .chead span { color:var(--leasing); font-weight:600; }
+  .chead b { color:var(--txt); font-variant-numeric:tabular-nums; }
+  .cgrp .prow { padding:1px 0; font-size:12px; }
+  .cgrp .prow span { padding-left:10px; }
+  .canvas-wrap { position:relative; min-height:460px; height:52vh; }
+  .modebar { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
+  .seg { display:inline-flex; background:#11141a; border:1px solid var(--line); border-radius:8px; padding:3px; }
+  .seg button { background:none; border:none; color:var(--mut); font:inherit; padding:6px 14px; border-radius:6px; cursor:pointer; }
+  .seg button.active { background:var(--acc); color:#1a1205; font-weight:600; }
+  .modehint { font-size:12px; color:var(--mut); }
+  .be { font-size:13px; color:var(--mut); margin-top:12px; }
+  .be b { color:var(--acc); }
+  canvas { width:100%; }
+  .hint { font-size:12px; color:var(--mut); margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Auto-Kostenvergleich: Kauf · Leasing · Mietwagen</h1>
+  <p>Kumulierte Gesamtkosten über die Haltedauer. Schiebe <b>Nutzungstage/Jahr</b> und beobachte, wie sich der Break-even verschiebt.</p>
+</header>
+
+<div class="wrap">
+  <div class="opts">
+    <div class="panel hero">
+      <div class="field">
+        <label>🚗 Nutzungstage pro Jahr <b id="lblTage">40</b></label>
+        <input type="range" id="tage" min="0" max="365" step="1" value="40">
+        <div class="hint">Beeinflusst nur den Mietwagen – Kauf/Leasing sind nutzungsunabhängig.</div>
+      </div>
+      <div class="field">
+        <label>Haltedauer / Betrachtung</label>
+        <div class="seg" id="segHorizon">
+          <button data-v="3" class="active">3 Jahre</button>
+          <button data-v="6">6 Jahre</button>
+        </div>
+      </div>
+      <div class="grp"></div>
+      <div class="two">
+        <div class="field"><label>ETF-Rendite p.a. <span class="fi" data-tip="Verzinsung, die das im Auto gebundene Geld sonst am Markt brächte (Opportunitätskosten beim Kauf). Wird laufend angerechnet. Bsp.: 5.000 € × 7 % ≈ 350 €/Jahr entgangener Gewinn.">i</span></label><input type="number" id="r" value="0.07" step="0.005"></div>
+        <div class="field"><label>km pro Jahr</label><input type="number" id="km" value="12000"></div>
+        <div class="field"><label>Verbrauch l/100km</label><input type="number" id="verbrauch" value="7" step="0.1"></div>
+        <div class="field"><label>Spritpreis €/l</label><input type="number" id="sprit" value="2" step="0.05"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="color:var(--kauf)">Kauf</h2>
+      <div class="field">
+        <label>Auto-Variante</label>
+        <div class="seg" id="segCar">
+          <button data-buy="5000" data-sell="500" class="active">5.000 / 500 €</button>
+          <button data-buy="15000" data-sell="5000">15.000 / 5.000 €</button>
+        </div>
+      </div>
+      <div class="field"><label>Kaufpreis €</label><input type="number" id="kaufpreis" value="5000"></div>
+      <div class="field"><label>Restwert (Verkauf) € <span class="fi" data-tip="Verkaufserlös am Ende der Haltedauer – wird beim Kauf gegengerechnet. Fällt einmalig beim Verkauf an. Bsp.: für 5.000 € gekauft, nach 3 J für 500 € verkauft → 4.500 € Wertverlust.">i</span></label><input type="number" id="restwert" value="500"></div>
+      <div class="two">
+        <div class="field"><label>Versich. €/J</label><input type="number" id="vK" value="800"></div>
+        <div class="field"><label>Steuer €/J</label><input type="number" id="sK" value="180"></div>
+      </div>
+      <div class="field"><label>Wartung €/J</label><input type="number" id="wK" value="700"></div>
+    </div>
+
+    <div class="panel">
+      <h2 style="color:var(--leasing)">Leasing</h2>
+      <div class="two">
+        <div class="field" style="grid-column:1/-1">
+          <label>Leasingdauer</label>
+          <div class="seg" id="segLease">
+            <button data-v="2">2 Jahre</button>
+            <button data-v="3" class="active">3 Jahre</button>
+          </div>
+        </div>
+        <div class="field"><label>Rate €/Monat</label><input type="number" id="rate" value="250"></div>
+        <div class="field"><label>Sonderzahlung € <span class="fi" data-tip="Einmalige Anzahlung zu Vertragsbeginn; senkt die Monatsrate. Fällt bei JEDEM neuen Leasingvertrag erneut an. Bsp.: 3.000 € Anzahlung → ca. 80 €/Monat geringere Rate.">i</span></label><input type="number" id="sonder" value="0"></div>
+        <div class="field"><label>Versich. €/J</label><input type="number" id="vL" value="900"></div>
+        <div class="field"><label>Steuer €/J</label><input type="number" id="sL" value="180"></div>
+        <div class="field"><label>Wartung €/J</label><input type="number" id="wL" value="300"></div>
+        <div class="field"><label>Rückgabe € <span class="fi" data-tip="Einmalkosten am Vertragsende: Aufbereitung, Minderwert, evtl. Schäden. Fällt bei jeder Rückgabe an. Bsp.: 500 € nach 3 Jahren Laufzeit.">i</span></label><input type="number" id="rueck" value="500"></div>
+        <div class="field"><label>Freikilometer/J <span class="fi" data-tip="Im Leasing enthaltene Kilometer pro Jahr. Wird das überschritten, fallen Mehr-km-Kosten an. Bsp.: 15.000 km/J inklusive.">i</span></label><input type="number" id="kmfrei" value="15000"></div>
+        <div class="field"><label>Mehr-km €/km <span class="fi" data-tip="Aufpreis je Kilometer über dem Freikilometer-Limit. Bsp.: 17.000 statt 15.000 km → 2.000 km × 0,10 € = 200 €/Jahr extra.">i</span></label><input type="number" id="mehrkm" value="0.10" step="0.01"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="color:var(--miet)">Mietwagen</h2>
+      <div class="field"><label>Tagespreis €</label><input type="number" id="tag" value="40"></div>
+      <div class="field"><label>Versich. €/Tag</label><input type="number" id="vM" value="10"></div>
+      <div class="field"><label>Zusatz €/J</label><input type="number" id="zus" value="200"></div>
+    </div>
+
+    <div class="panel">
+      <h2 style="color:var(--gesch)">Geschäftsleasing (GmbH/UG)</h2>
+      <div class="hint" style="margin:-6px 0 10px">Nimmt die Leasingkosten oben und rechnet sie auf deine effektiven Netto-Kosten um.</div>
+      <div class="field"><label>Grenzsteuersatz <span class="fi" data-tip="Dein persönlicher Grenz-/Spitzensteuersatz auf das wegfallende Gehalt und den 1%-Vorteil. Bsp.: 42 % (mit Soli/Kirchensteuer ggf. höher).">i</span></label><input type="number" id="grenzsteuer" value="0.42" step="0.01"></div>
+      <div class="field"><label>Bruttolistenpreis € <span class="fi" data-tip="Listenpreis als NEUWAGEN bei Erstzulassung – NICHT der Gebrauchtpreis! Basis der 1%-Regelung. Bsp.: 30.000 € → 300 €/Monat geldwerter Vorteil.">i</span></label><input type="number" id="blp" value="30000"></div>
+      <div class="field">
+        <label>Vorsteuerabzug <span class="fi" data-tip="Ist das Geschäft vorsteuerabzugsberechtigt, holt es 19 % USt auf Rate, Sprit & Wartung zurück. Versicherung & Kfz-Steuer tragen keine USt.">i</span></label>
+        <div class="seg" id="segVorsteuer">
+          <button data-v="1" class="active">Ja</button>
+          <button data-v="0">Nein</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Nutzungssatz <span class="fi" data-tip="1 % Verbrenner · 0,5 % Plug-in-Hybrid · 0,25 % reines E-Auto (BLP bis 70.000 €). Senkt den steuerpflichtigen Vorteil stark.">i</span></label>
+        <div class="seg" id="segKfz">
+          <button data-v="0.01" class="active">1 %</button>
+          <button data-v="0.005">0,5 %</button>
+          <button data-v="0.0025">0,25 %</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chartbox">
+    <div class="modebar">
+      <div class="seg">
+        <button id="mEco" class="active" data-mode="eco">Wirtschaftlich</button>
+        <button id="mCash" data-mode="cash">Cashflow</button>
+      </div>
+      <span class="modehint" id="modeHint"></span>
+    </div>
+    <div class="cards">
+      <div class="card kauf"><div class="t">Kauf @ Haltedauer <span class="info">i</span></div><div class="v" id="cKauf">–</div><div class="sub" id="cKaufSub"></div><div class="pop" id="popKauf"></div></div>
+      <div class="card leasing"><div class="t">Leasing @ Haltedauer <span class="info">i</span></div><div class="v" id="cLeasing">–</div><div class="sub" id="cLeasingSub"></div><div class="pop" id="popLeasing"></div></div>
+      <div class="card miet"><div class="t">Mietwagen @ Haltedauer <span class="info">i</span></div><div class="v" id="cMiet">–</div><div class="sub" id="cMietSub"></div><div class="pop" id="popMiet"></div></div>
+      <div class="card gesch"><div class="t">Geschäftsleasing <span class="info">i</span></div><div class="v" id="cGesch">–</div><div class="sub" id="cGeschSub"></div><div class="pop" id="popGesch"></div></div>
+    </div>
+    <div class="canvas-wrap"><canvas id="chart"></canvas></div>
+    <div class="be" id="beText"></div>
+    <div class="hint">Einmalkosten (Kaufpreis, Restwert, Sonderzahlung, Rückgabe) werden je nach Modus unterschiedlich verbucht – siehe Hinweis neben dem Umschalter. Der Knick im Cashflow-Modus markiert die Verwertung am Ende der Laufzeit.</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ids = ["tage","r","km","verbrauch","sprit","kaufpreis","restwert","vK","sK","wK",
+             "rate","sonder","vL","sL","wL","rueck","kmfrei","mehrkm","tag","vM","zus",
+             "grenzsteuer","blp"];
+const eur = v => v.toLocaleString("de-DE",{maximumFractionDigits:0}) + " €";
+
+// Kostenfunktionen als Funktion der Haltedauer t (Jahre)
+let mode = "eco";      // "eco" = wirtschaftlich (Durchschnittskosten) | "cash" = Cashflow
+let horizon = 3;       // Haltedauer & Chart-Horizont (Jahre) – Umschalter 3/6
+let leaseYears = 3;    // Leasing-Vertragsdauer (Jahre) – Umschalter 2/3
+let vorsteuer = true;  // Geschäftsleasing: vorsteuerabzugsberechtigt?
+let kfzFactor = 0.01;  // Nutzungssatz 1 % / 0,5 % / 0,25 %
+
+function model(){
+  const p = {};
+  ids.forEach(k => p[k] = parseFloat($(k).value) || 0);
+  const term = horizon;                            // Halte-/Verkaufshorizont Kauf
+  const lterm = Math.max(leaseYears, 0.0001);      // Leasing-Vertragsdauer (Reset-Zyklus)
+  const opp = t => p.kaufpreis * (Math.pow(1 + p.r, t) - 1);   // entgangene ETF-Rendite
+  const fuelYr  = (p.km / 100) * p.verbrauch * p.sprit;        // Kraftstoff €/Jahr (alle Optionen)
+  const mehrkmYr = Math.max(0, p.km - p.kmfrei) * p.mehrkm;    // Leasing-Mehrkilometer €/Jahr
+  // Anzahl begonnener Verträge bis t; am Horizont-Ende keinen Vertrag zählen, der genau dort startet
+  const starts  = t => Math.floor(Math.min(t, term - 1e-9) / lterm) + 1;
+  const returns = t => Math.floor(t / lterm);                  // abgeschlossene (zurückgegebene) Verträge
+
+  // Einzelposten je Option und Zeitpunkt t → für die Hover-Erklärung
+  let parts;
+  if (mode === "eco"){
+    // Kosten gleichmäßig über die Zeit verteilt → alle starten bei 0.
+    // (sonder+rueck)*(t/term) skaliert linear → deckt automatisch Folgeverträge ab.
+    parts = {
+      kauf: t => [["Wertverlust", (p.kaufpreis - p.restwert) * (t/term)],
+                  ["Laufende Kosten", (p.vK + p.sK + p.wK) * t],
+                  ["Entgangene ETF-Rendite", opp(t)],
+                  ["Kraftstoff", fuelYr * t]],
+      leasing: t => [["Leasingraten", p.rate*12*t],
+                  ["Laufende Kosten", (p.vL + p.sL + p.wL) * t],
+                  ["Sonderzahlung + Rückgabe (anteilig)", (p.sonder + p.rueck) * (t/lterm)],
+                  ["Mehrkilometer", mehrkmYr * t],
+                  ["Kraftstoff", fuelYr * t]],
+      miet: t => [["Miete + Versicherung", (p.tag + p.vM) * p.tage * t],
+                  ["Zusatzkosten", p.zus * t],
+                  ["Kraftstoff", fuelYr * t]]
+    };
+  } else {
+    // Cashflow: tatsächlicher Geldabfluss, Einmalereignisse zu ihrem Zeitpunkt.
+    // Leasing erneuert sich je Laufzeit → Sonderzahlung & Rückgabe wiederholen sich.
+    parts = {
+      kauf: t => [["Kaufpreis", p.kaufpreis],
+                  ["Laufende Kosten", (p.vK + p.sK + p.wK) * t],
+                  ["Restwert (Verkauf am Ende)", -(t >= term ? p.restwert : 0)],
+                  ["Kraftstoff", fuelYr * t]],
+      leasing: t => [[`Sonderzahlung (×${starts(t)})`, p.sonder * starts(t)],
+                  ["Leasingraten", p.rate*12*t],
+                  ["Laufende Kosten", (p.vL + p.sL + p.wL) * t],
+                  [`Rückgabe (×${returns(t)})`, p.rueck * returns(t)],
+                  ["Mehrkilometer", mehrkmYr * t],
+                  ["Kraftstoff", fuelYr * t]],
+      miet: t => [["Miete + Versicherung", (p.tag + p.vM) * p.tage * t],
+                  ["Zusatzkosten", p.zus * t],
+                  ["Kraftstoff", fuelYr * t]]
+    };
+  }
+  // Leasing aufgeschlüsselt pro Vertrag (für die Infobox)
+  const leaseContracts = t => {
+    const n = starts(t), list = [];
+    for (let i = 1; i <= n; i++){
+      const s = (i-1) * lterm, e = Math.min(i * lterm, t), dur = Math.max(0, e - s);
+      const completed = i * lterm <= t + 1e-9;        // Vertrag endet innerhalb des Horizonts → Rückgabe
+      const rows = [];
+      if (mode === "cash") rows.push(["Sonderzahlung", p.sonder]);
+      rows.push(["Leasingraten", p.rate*12 * dur],
+                ["Laufende Kosten", (p.vL + p.sL + p.wL) * dur]);
+      if (mehrkmYr) rows.push(["Mehrkilometer", mehrkmYr * dur]);
+      rows.push(["Kraftstoff", fuelYr * dur]);
+      if (mode === "cash") rows.push(["Rückgabe", completed ? p.rueck : 0]);
+      else rows.push(["Sonderz. + Rückgabe (anteilig)", (p.sonder + p.rueck) * (dur/lterm)]);
+      const fmt = x => Number.isInteger(x) ? x : x.toFixed(1);
+      list.push({ label: `Vertrag ${i} · Jahr ${fmt(s)}–${fmt(e)}`,
+                  rows, sub: rows.reduce((a,[,v]) => a + v, 0) });
+    }
+    return list;
+  };
+
+  const sum = arr => arr.reduce((a,[,v]) => a + v, 0);
+  const kauf    = t => sum(parts.kauf(t));
+  const leasing = t => sum(parts.leasing(t));
+  const miet    = t => sum(parts.miet(t));
+
+  // Geschäftsleasing (GmbH/UG): aus der privaten Leasinglinie effektive Netto-Kosten machen
+  const r = p.grenzsteuer;
+  const leaseVat = t => {                                  // Kostenanteile MIT Umsatzsteuer
+    const once = mode === "eco" ? (p.sonder + p.rueck) * (t/lterm)
+                                : p.sonder*starts(t) + p.rueck*returns(t);
+    return p.rate*12*t + once + p.wL*t + mehrkmYr*t + fuelYr*t;
+  };
+  const leaseNoVat = t => (p.vL + p.sL) * t;               // Versicherung + Kfz-Steuer: ohne USt
+  const bizNet = t => (vorsteuer ? leaseVat(t)/1.19 : leaseVat(t)) + leaseNoVat(t);
+  const benefitYr = kfzFactor * p.blp * 12;                // geldwerter Vorteil 1%-Regel / Jahr
+  const geschParts = t => [
+    ["Gehaltsverzicht netto (Firmenkosten × (1 − Steuersatz))", bizNet(t) * (1 - r)],
+    ["Einkommensteuer auf 1 %-Vorteil", benefitYr * t * r]
+  ];
+  const gesch = t => sum(geschParts(t));
+  const geschDetail = t => {
+    const brutto = leasing(t);                              // Brutto-Leasingkosten (Firma)
+    const vat = vorsteuer ? leaseVat(t) * (0.19/1.19) : 0;  // erstattete Vorsteuer
+    const net = bizNet(t);                                  // Netto-Betriebskosten = brutto − vat
+    const ersparteLohnsteuer = net * r;                     // gesparte Steuer auf weggefallenes Gehalt
+    const verzichtNetto = net - ersparteLohnsteuer;         // tatsächlicher Netto-Gehaltsverzicht
+    const steuerVorteil = benefitYr * t * r;                // ESt auf 1 %-Vorteil
+    return { brutto, vat, net, r, ersparteLohnsteuer, verzichtNetto,
+             steuerVorteil, vorteilYr: benefitYr, total: verzichtNetto + steuerVorteil };
+  };
+
+  return { p, term, kauf, leasing, miet, gesch, parts, leaseContracts, geschParts, geschDetail };
+}
+
+// Nullstelle (Break-even) zwischen zwei Kostenfunktionen im Intervall [0,max]
+function breakeven(f, g, max){
+  const N = 2000, step = max / N; let prev = f(0) - g(0), out = [];
+  for (let i=1; i<=N; i++){
+    const t = i*step, d = f(t) - g(t);
+    if (prev === 0 || (prev < 0) !== (d < 0)){
+      const t0 = t - step, frac = prev / (prev - d);
+      out.push(t0 + frac*step);
+    }
+    prev = d;
+  }
+  return out;
+}
+
+let chart;
+function render(){
+  const m = model();
+  const max = horizon;
+  $("lblTage").textContent = $("tage").value;
+
+  const steps = 100, xs = [], kY = [], lY = [], mY = [], gY = [];
+  for (let i=0;i<=steps;i++){ const t = max*i/steps; xs.push(t);
+    kY.push(m.kauf(t)); lY.push(m.leasing(t)); mY.push(m.miet(t)); gY.push(m.gesch(t)); }
+
+  const term = m.term;
+  const rowsHTML = rows => rows.filter(([,v]) => Math.abs(v) >= 0.5)
+    .map(([l,v]) => `<div class="prow${v<0?' neg':''}"><span>${l}</span><b>${eur(v)}</b></div>`).join("");
+  const popFlat = (rows, total) =>
+    `<div class="ph">Zusammensetzung über ${term} Jahre</div>${rowsHTML(rows)}` +
+    `<div class="prow tot"><span>Gesamt</span><b>${eur(total)}</b></div>`;
+  const popLease = (contracts, total) => {
+    const groups = contracts.map(c =>
+      `<div class="cgrp"><div class="chead"><span>${c.label}</span><b>${eur(c.sub)}</b></div>` +
+      `${rowsHTML(c.rows)}</div>`).join("");
+    return `<div class="ph">Kosten pro Leasingvertrag · über ${term} Jahre</div>${groups}` +
+           `<div class="prow tot"><span>Gesamt (${contracts.length} Verträge)</span><b>${eur(total)}</b></div>`;
+  };
+  const setSub = (id, total) =>
+    $(id+"Sub").textContent = `${eur(total/term)}/Jahr · ${eur(total/term/12)}/Monat`;
+
+  $("cKauf").textContent = eur(m.kauf(term)); setSub("cKauf", m.kauf(term));
+  $("popKauf").innerHTML = popFlat(m.parts.kauf(term), m.kauf(term));
+  $("cMiet").textContent = eur(m.miet(term)); setSub("cMiet", m.miet(term));
+  $("popMiet").innerHTML = popFlat(m.parts.miet(term), m.miet(term));
+  $("cLeasing").textContent = eur(m.leasing(term)); setSub("cLeasing", m.leasing(term));
+  $("popLeasing").innerHTML = popLease(m.leaseContracts(term), m.leasing(term));
+
+  const gd = m.geschDetail(term), pct = Math.round(gd.r*100);
+  const grow = (l,v,cls='') => `<div class="prow ${cls}${v<0?' neg':''}"><span>${l}</span><b>${eur(v)}</b></div>`;
+  $("cGesch").textContent = eur(gd.total); setSub("cGesch", gd.total);
+  $("popGesch").innerHTML =
+    `<div class="ph">Geschäftsleasing · über ${term} Jahre · 1 %-Vorteil ${eur(gd.vorteilYr)}/J</div>` +
+    `<div class="cgrp"><div class="chead"><span>① Unternehmen trägt</span></div>` +
+      grow("Brutto-Leasingkosten", gd.brutto) +
+      (gd.vat ? grow("Vorsteuer erstattet (19 %)", -gd.vat) : "") +
+      grow("= Netto-Betriebskosten (Betriebsausgabe)", gd.net, "sub") +
+    `</div>` +
+    `<div class="cgrp"><div class="chead"><span>② Du privat (Gehaltsverzicht)</span></div>` +
+      grow("Gehaltsverzicht brutto (= Firmenkosten)", gd.net) +
+      grow(`gesparte Steuer aufs Gehalt (×${pct} %)`, -gd.ersparteLohnsteuer) +
+      grow("= Netto-Gehaltsverzicht", gd.verzichtNetto, "sub") +
+      grow(`+ Einkommensteuer auf 1 %-Vorteil (×${pct} %)`, gd.steuerVorteil) +
+    `</div>` +
+    `<div class="prow tot"><span>Effektive Netto-Kosten für dich</span><b>${eur(gd.total)}</b></div>`;
+
+  // Break-even-Punkte Mietwagen vs. die anderen
+  const beL = breakeven(m.miet, m.leasing, max);
+  const beK = breakeven(m.miet, m.kauf, max);
+  const fmt = arr => arr.length ? arr.map(t=>t.toFixed(1)+" J").join(", ") : "—";
+  $("beText").innerHTML =
+    `Break-even Mietwagen ↔ Leasing: <b>${fmt(beL)}</b> &nbsp;·&nbsp; Mietwagen ↔ Kauf: <b>${fmt(beK)}</b>`;
+
+  const points = [...beL,...beK].map(t => ({
+    type:"point", xValue:t, yValue:m.miet(t), radius:5,
+    backgroundColor:"#f3c969", borderColor:"#0f1116", borderWidth:2
+  }));
+  const annos = {};
+  points.forEach((pt,i)=>annos["be"+i]=pt);
+
+  const ds = (label,data,color)=>({label,data,borderColor:color,backgroundColor:color,
+      borderWidth:2.5,pointRadius:0,tension:.05,fill:false});
+
+  if (chart) chart.destroy();
+  chart = new Chart($("chart"), {
+    type:"line",
+    data:{ labels:xs.map(t=>t.toFixed(1)),
+      datasets:[ ds("Kauf",kY,"#ef6f6c"), ds("Leasing",lY,"#5aa9e6"), ds("Mietwagen",mY,"#7ddc8e"),
+                 ds("Geschäftsleasing",gY,"#b888ff") ] },
+    options:{
+      responsive:true, maintainAspectRatio:false, interaction:{mode:"index",intersect:false},
+      plugins:{
+        legend:{labels:{color:"#e6e8ee"}},
+        annotation:{annotations:annos},
+        tooltip:{callbacks:{
+          title:items=>`Nach ${parseFloat(items[0].label).toFixed(1)} Jahren`,
+          label:c=>`${c.dataset.label}: ${eur(c.parsed.y)}`}}
+      },
+      scales:{
+        x:{title:{display:true,text:"Haltedauer (Jahre)",color:"#9aa3b2"},
+           ticks:{color:"#9aa3b2",maxTicksLimit:11},grid:{color:"#272b34"}},
+        y:{title:{display:true,text:"Kumulierte Kosten (€)",color:"#9aa3b2"},
+           ticks:{color:"#9aa3b2",callback:v=>v.toLocaleString("de-DE")},grid:{color:"#272b34"}}
+      }
+    }
+  });
+}
+
+const hints = {
+  eco:  "Durchschnittskosten: Wertverlust + entgangene ETF-Rendite, Einmalkosten anteilig → alle Linien starten bei 0. Kraftstoff in allen Optionen.",
+  cash: "Tatsächlicher Geldabfluss: Kaufpreis/Sonderzahlung sofort, Restwert & Rückgabe am Laufzeitende. Leasing erneuert sich je Laufzeit (neue Sonderzahlung/Rückgabe als Stufen). Keine Opportunitätskosten."
+};
+function setMode(m){
+  mode = m;
+  $("mEco").classList.toggle("active", m==="eco");
+  $("mCash").classList.toggle("active", m==="cash");
+  $("modeHint").textContent = hints[m];
+  render();
+}
+$("mEco").addEventListener("click", ()=>setMode("eco"));
+$("mCash").addEventListener("click", ()=>setMode("cash"));
+
+// Segment-Umschalter (Haltedauer / Leasingdauer)
+function wireSeg(segId, set){
+  const seg = $(segId);
+  seg.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    seg.querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    set(parseFloat(b.dataset.v));
+    render();
+  }));
+}
+wireSeg("segHorizon",   v => horizon = v);
+wireSeg("segLease",     v => leaseYears = v);
+wireSeg("segVorsteuer", v => vorsteuer = v === 1);
+wireSeg("segKfz",       v => kfzFactor = v);
+
+// Auto-Varianten: setzt Kaufpreis & Restwert
+$("segCar").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  $("segCar").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  $("kaufpreis").value = b.dataset.buy;
+  $("restwert").value  = b.dataset.sell;
+  render();
+}));
+
+ids.forEach(k => $(k).addEventListener("input", render));
+$("modeHint").textContent = hints[mode];
+render();
+</script>
+</body>
+</html>
